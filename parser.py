@@ -1,32 +1,77 @@
-import time
-from datetime import datetime
+from utils import log
 import requests
-import pandas as pd
+from config import *
 
-MORALIS_API_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IjcyMWUxOWY1LWVmNzYtNGY3ZC1hYzdmLTc3M2ZhNjlkNDhmMiIsIm9yZ0lkIjoiNDExNjY3IiwidXNlcklkIjoiNDIzMDQ4IiwidHlwZUlkIjoiZDc1NzdlMGQtNThjOC00M2NiLWI3ZTUtNzAyZmM1M2FkMGNlIiwidHlwZSI6IlBST0pFQ1QiLCJpYXQiOjE3Mjg4OTc4MTYsImV4cCI6NDg4NDY1NzgxNn0.02DSNQQH19emiJfqAOzIieEktyDYe2Ld7iNHA8GnXq8"
 
+def get_eth_price():
+    url = "https://api.binance.com/api/v3/ticker/price"
+    params = {"symbol": "ETHUSDT"}
+
+    response = requests.get(url, params=params)
+
+    if response.status_code != 200:
+        raise Exception(f"ETH price fetch error from Binance: {response.status_code} - {response.text}")
+
+    return float(response.json()["price"])
+
+
+def get_eth_balance(address: str):
+    url = f"https://api.etherscan.io/api"
+    params = {
+        "module": "account",
+        "action": "balance",
+        "address": address,
+        "tag": "latest",
+        "apikey": ETHERSCAN_API_KEY
+    }
+
+    response = requests.get(url, params=params)
+    data = response.json()
+
+    if data["status"] != "1":
+        raise Exception(f"ETH Balance Error: {data['message']}")
+
+    eth_balance = int(data["result"]) / 1e18
+    return eth_balance
 
 
 def get_token_price(contract_address):
     response = requests.get(
-        f"https://api.dexscreener.com/latest/dex/tokens/{contract_address}",
-        headers={},
+        f"https://api.dexscreener.com/latest/dex/tokens/{contract_address}"
     )
 
-    # Перевірка статусу відповіді
     if response.status_code != 200:
-        raise Exception(f"Error fetching data: {response.status_code}")
+        raise Exception(f"Error fetching price: {response.status_code}")
 
     data = response.json()
-    print(data)
 
     if "pairs" not in data or not data["pairs"]:
-        raise Exception("No pairs found for this contract address.")
+        raise Exception("No pairs found for this contract.")
 
     return float(data["pairs"][0].get("priceUsd"))
 
 
 def get_token_contracts(address: str):
+
+    result = []
+
+    # 1. Додаємо ETH баланс
+    try:
+        eth_balance = round(get_eth_balance(address), 5)
+        eth_price = get_eth_price()
+        if eth_balance > 0:
+            result.append({
+                "wallet_address": address,
+                "name": "Ethereum",
+                "symbol": "ETH",
+                "contract_address": None,
+                "token_balance": eth_balance,
+                "total_usdt_token_price": round(eth_price * eth_balance, 2)
+            })
+    except Exception as err:
+        log.warning(f"❌ ETH error for {address}: {err}")
+
+    # 2. Додаємо ERC20 токени
     url = f"https://deep-index.moralis.io/api/v2.2/{address}/erc20"
     headers = {
         "accept": "application/json",
@@ -36,44 +81,29 @@ def get_token_contracts(address: str):
     response = requests.get(url, headers=headers)
 
     if response.status_code != 200:
-        return f"Error: {response.status_code} - {response.text}"
+        print(f"Moralis error: {response.status_code} - {response.text}")
+        return result
 
     tokens = response.json()
 
-    # Повертаємо список тільки з контрактами токенів з ненульовим балансом
-    result = []
     for token in tokens:
-        balance = int(token["balance"]) / (10 ** int(token["decimals"]))
-        if balance > 0:
-            try:
+        try:
+            balance = int(token["balance"]) / (10 ** int(token["decimals"]))
+            if balance > 0:
+                token_price = get_token_price(token["token_address"])
                 result.append({
                     "wallet_address": address,
                     "name": token["name"],
                     "symbol": token["symbol"],
                     "contract_address": token["token_address"],
                     "token_balance": balance,
-                    "total_usdt_token_price": get_token_price(token["token_address"]) * balance
+                    "total_usdt_token_price": round(token_price * balance, 2)
                 })
-            except Exception as err:
-                continue
+        except Exception as err:
+            log.warning(f'⚠️ We are passing on a token without liquidity, a possible scam 😈 | {token["name"]} | {token["token_address"]}')
+            continue
 
     return result
 
 
-input_path = "data/input_data/WalletAddresses.csv"
-df = pd.read_csv(input_path)
-wallets = df['WalletAddress'].dropna().unique()
 
-all_results = []
-
-for address in wallets:
-    tokens = get_token_contracts(address)
-    all_results.extend(tokens)
-    time.sleep(0.3)  # обережність щодо rate limit
-
-# --- Збереження результатів ---
-output_df = pd.DataFrame(all_results)
-output_path = f"data/output_data/WalletTokens-{datetime.now().date().isoformat()}.csv"
-output_df.to_csv(output_path, index=False)
-
-print(f"✅ Збережено {len(output_df)} записів у {output_path}")
