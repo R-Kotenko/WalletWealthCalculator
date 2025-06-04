@@ -3,10 +3,10 @@ import os
 import random
 from config import MORALIS_API_KEYS
 
-os.makedirs("logs", exist_ok=True)
+os.makedirs("../logs", exist_ok=True)
 
 log.add(
-    "logs/logger.log",
+    "../logs/logger.log",
     rotation="5 MB",
     format="{time:YYYY-MM-DD | HH:mm:ss.SSS} | {level} \t| {line}:{function} | {message}",
     level="DEBUG",
