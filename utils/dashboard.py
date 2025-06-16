@@ -6,22 +6,23 @@ import os
 from datetime import date
 from utils.utils import log
 
+
 def create_dashboard_interactive(df_tokens, df_total):
     try:
-        # --- Крок 1: Групування токенів по гаманцю, мережі та символу ---
+        # Групування токенів по гаманцю, мережі та символу
         df_tokens_grouped = (
             df_tokens.groupby(["wallet_address", "chain", "symbol", "token_balance"], as_index=False)["total_usdt_token_price"]
             .sum()
             .rename(columns={"total_usdt_token_price": "usdt_value"})
         )
-        # Створюємо колонку "label" для зручного відображення у графіках (мережа + останні 10 символів гаманця)
+        # Створюємо колонку "label" для балансу по токенах
         df_tokens_grouped["label"] = df_tokens_grouped["chain"] + " / " + df_tokens_grouped["wallet_address"].str[-10:]
 
-        # Аналогічно підготовка для загального балансу
+        # Аналогічно "label" для загального балансу
         df_total = df_total.rename(columns={"total_usdt_balance": "usdt_value"})
         df_total["label"] = df_total["wallet_address"].str[-10:]
 
-        # --- Крок 2: Створюємо початкові графіки, щоб показати на початку і зберегти снепшоти ---
+        # Створюємо початкові графіки
         fig_tokens = px.bar(
             df_tokens_grouped,
             x="label",
@@ -42,26 +43,25 @@ def create_dashboard_interactive(df_tokens, df_total):
             hover_data=["wallet_address", "chain"]
         )
 
-        # --- Крок 3: Збереження графіків у файл (PNG) ---
-        # Створюємо папку з поточною датою у форматі YYYY-MM-DD
+        # Створюємо папку з поточною датою
         today_str = date.today().strftime("%Y-%m-%d")
         output_dir = f"data/output_data/{today_str}"
-        os.makedirs(output_dir, exist_ok=True)  # створюємо папку, якщо її нема
+        os.makedirs(output_dir, exist_ok=True)
 
-        # Зберігаємо графіки у PNG за допомогою kaleido (переконайтеся, що kaleido встановлений: pip install kaleido)
+        # Зберігаємо графіки у PNG за допомогою kaleido
         fig_tokens.write_image(f"{output_dir}/token_chart.png", width=1200, height=600, engine="kaleido")
         fig_total.write_image(f"{output_dir}/total_chart.png", width=1200, height=600, engine="kaleido")
 
-        # --- Крок 4: Отримуємо унікальні значення для фільтрів ---
+        # Отримуємо унікальні значення для фільтрів
         unique_chains = sorted(df_tokens_grouped["chain"].unique())  # всі мережі
         unique_wallets = sorted(df_tokens_grouped["wallet_address"].unique())  # всі гаманці
         unique_tokens = sorted(df_tokens_grouped["symbol"].unique())  # всі символи токенів
 
-        # --- Крок 5: Ініціалізуємо Dash App ---
+        # Ініціалізуємо Dash App
         app = dash.Dash(__name__)
         app.title = "Wallet Dashboard"
 
-        # --- Крок 6: Описуємо лейаут сторінки ---
+        # Описуємо сторінку
         app.layout = html.Div([
             html.H1("Wallet Balances Overview"),
 
@@ -101,7 +101,7 @@ def create_dashboard_interactive(df_tokens, df_total):
             dcc.Graph(id="total-chart", figure=fig_total)
         ])
 
-        # --- Крок 7: Callback для оновлення графіків при виборі фільтрів ---
+        # Callback для оновлення графіків при виборі фільтрів
         @app.callback(
             [Output("token-chart", "figure"),
              Output("total-chart", "figure")],
@@ -151,11 +151,10 @@ def create_dashboard_interactive(df_tokens, df_total):
                 hover_data=["wallet_address", "chain"]
             )
 
-            # Повертаємо оновлені графіки
             return fig_tokens, fig_total
 
-        log.info("✅ Dash server running at http://127.0.0.1:8050")
-        app.run(debug=True)
+        app.run(debug=True, use_reloader=False)
 
     except Exception as err:
         log.warning(f"❌ Error when creating Dash dashboard - {err}")
+

@@ -3,15 +3,8 @@ __pycache__/
 *.pyo
 *.pyd
 *.log
-
 .env
 .venv/
 venv/
-
-data/input_data/
-data/output_data/
-
 .idea/
 *.iml
-
-config.py
