@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="data/Screenshot/cover.png" alt="WalletWealthCalculator Cover" width="700"/>
+</p>
+
 # 🌐 Language / Мова
 
 - 🇺🇦 [Українська](#-walletwealthcalculator-українська-версія)
