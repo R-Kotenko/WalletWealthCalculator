@@ -1,0 +1,21 @@
+# {'meta': {'preferences': {}}}
+user:
+  id: 123
+  name: Alice
+  # {'preferences': {}}
+  meta:
+    roles:
+      - admin
+      - trader
+    preferences:
+      newsletter: True
+      theme: dark
+items:
+  -
+    id: 1
+    qty: 2
+  -
+    id: 2
+    qty: 0
+extra: null  # Null
+unexpected: will be marked as extra  # зайвий ключ

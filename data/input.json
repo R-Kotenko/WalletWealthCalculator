@@ -1,0 +1,14 @@
+{
+  "user": {
+    "id": 123,
+    "name": "Alice",
+    "meta": "{\"roles\":[\"admin\",\"trader\"],\"preferences\":{\"newsletter\":true,\"theme\":\"dark\"}}"
+  },
+  "items": [
+    {"id": 1, "qty": 2},
+    {"id": 2, "qty": 0}
+  ],
+  "extra": null,
+  "unexpected": "will be marked as extra"
+}
+

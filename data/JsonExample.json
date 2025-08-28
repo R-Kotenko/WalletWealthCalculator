@@ -1,0 +1,21 @@
+{
+  "user": {
+    "id": 0,
+    "name": "",
+    "meta": {
+      "roles": [],
+      "preferences": {
+        "newsletter": false,
+        "theme": ""
+      }
+    }
+  },
+  "items": [
+    {
+      "id": 0,
+      "qty": 0
+    }
+  ],
+  "extra": ""
+}
+
